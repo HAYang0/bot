@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
-from pp_module import PurePursuitController
+from planning.pp_module import PurePursuitController
 import numpy as np
 
 class PlannerNode(Node):
@@ -11,7 +11,7 @@ class PlannerNode(Node):
         self.pp = PurePursuitController(0.35)
         self.latest_path = None
 
-        self.publisher = self.create_publisher(Float32, 'curvature', 10)
+        self.publisher = self.create_publisher(Float32, 'kappa', 10)
         self.timer = self.create_timer(0.1, self.timer_callback)
 
     def timer_callback(self):
@@ -19,7 +19,7 @@ class PlannerNode(Node):
             kappa = 0.0
         else:
             kappa = self.pp.get_curvature(np.asarray(self.latest_path, dtype=float))
-        
+
         msg = Float32()
         msg.data = float(kappa)
         self.publisher.publish(msg)
