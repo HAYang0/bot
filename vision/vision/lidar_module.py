@@ -1,7 +1,7 @@
 import math
 import struct
 import serial
-
+import numpy as np
 
 class LD19Parser:
     PACKET_LEN = 47
@@ -71,7 +71,6 @@ class LD19Parser:
                 continue
 
             dist_m = dist_mm / 1000.0
-            offset_deg = 180.0
             angle_deg = (start_deg + span_deg * (i / 11)) % 360.0
             rad = math.radians(angle_deg)
 
@@ -81,28 +80,36 @@ class LD19Parser:
 
         return xy_points
 
+    def read_scan(self, max_empty=3):
+        points, accumulated, prev_start_deg, empty = [], 0.0, None, 0
+        while accumulated < 360.0:
+            pkt = self.read_packet()
+            if pkt is None:
+                empty += 1
+                if empty >= max_empty:
+                    break
+                continue
+            empty = 0
+            start_deg = struct.unpack_from("<H", pkt, 4)[0] * 0.01
+            if prev_start_deg is not None:
+                accumulated += (start_deg - prev_start_deg) % 360.0
+            prev_start_deg = start_deg
+            points.extend(self.parse_xy(pkt))
+        return np.array(points, dtype=float).reshape(-1, 2)
+
+    @staticmethod
+    def front_half(points_xy):
+        'x >= 0인 점만 남김 (-90 ~ +90도)'
+        return points_xy[points_xy[:, 0] >= 0.0]
+
 
 if __name__ == "__main__":
     parser = LD19Parser()
     parser.open()
     try:
-        scan_points = []
-        accumulated_deg = 0.0
-        prev_start_deg = None
-
-        while accumulated_deg < 360.0:
-            pkt = parser.read_packet()
-            if pkt is None:
-                continue
-
-            start_deg = struct.unpack_from("<H", pkt, 4)[0] * 0.01
-            if prev_start_deg is not None:
-                accumulated_deg += (start_deg - prev_start_deg) % 360.0
-            prev_start_deg = start_deg
-
-            scan_points.extend(parser.parse_xy(pkt, ndigits=3))
-
-        print(f"한 바퀴 수집 완료: 총 {len(scan_points)}개 점")
-        print(scan_points[:10])
+        points = parser.front_half(parser.read_scan())
+        print(f"앞쪽 점 {len(points)}개")
+        print(points)
+        np.set_printoptions(threshold=np.inf)
     finally:
         parser.close()
