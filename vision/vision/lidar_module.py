@@ -71,23 +71,38 @@ class LD19Parser:
                 continue
 
             dist_m = dist_mm / 1000.0
+            offset_deg = 180.0
             angle_deg = (start_deg + span_deg * (i / 11)) % 360.0
             rad = math.radians(angle_deg)
 
             x = dist_m * math.cos(rad)
-            y = dist_m * math.sin(rad)
+            y = -dist_m * math.sin(rad)
             xy_points.append((round(x, ndigits), round(y, ndigits)))
 
         return xy_points
 
 
 if __name__ == "__main__":
-    found = 0
-    with LD19Parser() as parser:
-        while found < 5:
+    parser = LD19Parser()
+    parser.open()
+    try:
+        scan_points = []
+        accumulated_deg = 0.0
+        prev_start_deg = None
+
+        while accumulated_deg < 360.0:
             pkt = parser.read_packet()
             if pkt is None:
                 continue
-            xy_points = parser.parse_xy(pkt, ndigits=3)
-            found += 1
-            print(f"[{found}] {xy_points}")
+
+            start_deg = struct.unpack_from("<H", pkt, 4)[0] * 0.01
+            if prev_start_deg is not None:
+                accumulated_deg += (start_deg - prev_start_deg) % 360.0
+            prev_start_deg = start_deg
+
+            scan_points.extend(parser.parse_xy(pkt, ndigits=3))
+
+        print(f"한 바퀴 수집 완료: 총 {len(scan_points)}개 점")
+        print(scan_points[:10])
+    finally:
+        parser.close()
