@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'action_node = action.action_node:main'
         ],
     },
 )
