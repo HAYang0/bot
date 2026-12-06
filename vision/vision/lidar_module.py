@@ -111,5 +111,6 @@ if __name__ == "__main__":
         print(f"앞쪽 점 {len(points)}개")
         print(points)
         np.set_printoptions(threshold=np.inf)
+        np.savetxt("points.txt", points, fmt="%.3f")
     finally:
         parser.close()
